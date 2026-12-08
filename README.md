@@ -15,7 +15,6 @@
 - [Overview](#overview)
 - [Features](#features)
 - 🛠 **Tech Stack**
-- [📸 Screenshots](#screenshots)
 - [🚀 Live Demo](#live-demo)
 - [🛠️ Installation & Setup](#installation--setup)
 - [📡 API Endpoints](#api-endpoints)
@@ -89,24 +88,6 @@ WebPulse is a complete full-stack web monitoring platform built with **Next.js 1
 | **Rate Limiting** | express-rate-limit |
 | **Scheduling** | node-cron |
 | **HTTP Client** | Node.js fetch API |
-
----
-
-## 📸 Screenshots
-
-> 📷 Add screenshots here for each feature
-
-| Feature | Screenshot |
-|---------|------------|
-| **Login Page** | ![Login](https://via.placeholder.com/600x400?text=Login+Page) |
-| **Register Page** | ![Register](https://via.placeholder.com/600x400?text=Register+Page) |
-| **Dashboard** | ![Dashboard](https://viaPlaceholder.com/600x400?text=Dashboard) |
-| **Website List** | ![Websites](https://via.placeholder.com/600x400?text=Websites+List) |
-| **Website Detail** | ![Details](https://via.placeholder.com/600x400?text=Website+Details) |
-| **Scheduling** | ![Schedule](https://via.placeholder.com/600x400?text=Scheduling) |
-| **Notifications** | ![Notifications](https://via.placeholder.com/600x400?text=Notifications) |
-
-> 💡 *Add your own screenshots by replacing the placeholder URLs above with actual screenshots from your deployed application.*
 
 ---
 
