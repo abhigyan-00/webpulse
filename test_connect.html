@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebPulse Test</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 50px; }
+    .status { padding: 20px; margin: 20px; border-radius: 8px; }
+    .ok { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+  </style>
+</head>
+<body>
+  <h1>WebPulse Connection Test</h1>
+  
+  <div class="status ok" id="backend-status">
+    <h3>Checking Backend...</h3>
+    <p>Loading...</p>
+  </div>
+  <div class="status error" id="frontend-status" style="display:none;">
+    <h3>Frontend Not Running</h3>
+    <p>Start frontend with: cd C:\Users\Abhigyan\OneDrive\Desktop\p1\frontend && npm run dev</p>
+  </div>
+
+  <div id="form-section" style="display:none; margin-top:30px;">
+    <h3>Register</h3>
+    <form id="reg-form">
+      <input type="text" id="reg-name" placeholder="Name" required>
+      <input type="email" id="reg-email" placeholder="email@test.com" required>
+      <input type="password" id="reg-pass" placeholder="password123" required>
+      <button type="submit">Register</button>
+    </form>
+    <div id="reg-result"></div>
+    <br>
+    <button onclick="window.location='/auth/login'" style="margin-left:10px;">Login</button>
+  </div>
+
+  <script>
+    // Check backend
+    fetch('http://localhost:4000/api/auth/me', {credentials: 'include'})
+      .then(r => {
+        document.getElementById('backend-status').className = 'status ok';
+        document.getElementById('backend-status').innerHTML = '<h3>Backend OK</h3><p>Backend is running</p>';
+        document.getElementById('form-section').style.display = 'block';
+      })
+      .catch(() => {
+        document.getElementById('backend-status').className = 'status error';
+        document.getElementById('backend-status').innerHTML = '<h3>Backend Error</h3><p>Backend not running</p><p>Start: cd C:\\Users\\Abhigyan\\OneDrive\\Desktop\\p1\\backend && node index.js</p>';
+      });
+  </script>
+</body>
+</html>
