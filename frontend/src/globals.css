@@ -1,0 +1,49 @@
+/*
+  1. Use a more-intuitive box-sizing model.
+  2. Remove default padding and margin for a cleaner layout.
+*/
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/*
+  3. Web fonts from Playfair Display
+*/
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+/*
+  4. Core utility imports
+*/
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  5. Custom component overrides
+*/
+body {
+  font-family: "Inter", sans-serif;
+  background-color: #f0f2f5;
+  min-height: 100vh;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #aaa;
+}
