@@ -10,18 +10,6 @@
 
 ---
 
-## 📋 Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- 🛠 **Tech Stack**
-- [🚀 Live Demo](#live-demo)
-- [🛠️ Installation & Setup](#installation--setup)
-- [📡 API Endpoints](#api-endpoints)
-- [🔮 Future Improvements](#future-improvements)
-- [📞 Contact](#contact)
-
----
 
 ## 🎯 Overview
 
