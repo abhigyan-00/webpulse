@@ -1,82 +1,114 @@
-import "dotenv/config";
-import express from "express";
-import helmet from "helmet";
-import cors from "cors";
-import rateLimit from "express-rate-limit";
-import jwt from "jsonwebtoken";
-import bcrypt from "bcrypt";
-import { v4 as uuidv4 } from "uuid";
-import cookieParser from "cookie-parser";
+require("dotenv").config();
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcrypt");
+const cookieParser = require("cookie-parser");
+const { PrismaClient } = require("@prisma/client");
+const { v4: uuidv4 } = require("uuid");
+const cron = require("node-cron");
 
 const app = express();
+const prisma = new PrismaClient();
+
+// --- Configuration ---
+const JWT_SECRET = process.env.JWT_SECRET || "change-me-to-a-strong-secret";
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "15m";
+const REFRESH_TOKEN_EXPIRES_IN = process.env.REFRESH_TOKEN_EXPIRES_IN || "7d";
+const PORT = process.env.PORT || 4000;
+const NODE_ENV = process.env.NODE_ENV || "development";
+const ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:3000,http://localhost:3001").split(",").map(s => s.trim());
+
+// --- Middleware ---
 app.use(helmet());
-app.use(cors({ origin: "*", credentials: true }));
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (ALLOWED_ORIGINS.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("Not allowed by CORS"));
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: "10kb" }));
+app.use(cookieParser());
 
-// SSRF Protection Middleware
-function validateURL(urlString) {
-  try {
-    const parsed = new URL(urlString);
-
-    // Block localhost
-    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || !parsed.hostname) {
-      return { valid: false, error: 'Localhost addresses are blocked' };
-    }
-
-    // Block private IPv4 ranges
-    const ipv4Regex = /^(?:192\.168|10|172\.(?:1[6-9]|2[0-9]|3[0-1]))\.?/;
-    if (ipv4Regex.test(parsed.hostname)) {
-      return { valid: false, error: 'Private IP ranges are blocked' };
-    }
-
-    // Block link-local addresses
-    if (parsed.hostname.startsWith('169.254')) {
-      return { valid: false, error: 'Link-local addresses are blocked' };
-    }
-
-    // Block forbidden ports
-    const forbiddenPorts = [22, 23, 25, 80, 110, 143, 443, 993, 995, 587, 3389, 8080, 8443, 9000];
-    if (parsed.port && forbiddenPorts.includes(parseInt(parsed.port))) {
-      return { valid: false, error: 'Forbidden ports are blocked' };
-    }
-
-    // Block unsupported protocols
-    const allowedProtocols = ['http:', 'https:'];
-    if (!allowedProtocols.includes(parsed.protocol)) {
-      return { valid: false, error: 'Only HTTP/HTTPS protocols are allowed' };
-    }
-
-    return { valid: true };
-  } catch (e) {
-    return { valid: false, error: 'Invalid URL format' };
-  }
-}
-
-// In-memory storage (for testing without Prisma)
-const users = {};
-const websites = {};
-const notifications = {};
-let userIdCounter = 0;
-
-// Rate limiter
+// --- Global Rate Limiter ---
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
   message: { error: "Too many requests from this IP, please try again later." },
 });
 app.use(globalLimiter);
-app.use(cookieParser());
 
-// Auth rate limiter
+// --- Auth Rate Limiter ---
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
   message: { error: "Too many authentication attempts, please try again later." },
 });
 
-// --- Auth Controllers ---
+// --- SSRF Protection ---
+function validateURL(urlString) {
+  try {
+    const parsed = new URL(urlString);
 
-// Register a new user
+    if (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "::1" ||
+      !parsed.hostname
+    ) {
+      return { valid: false, error: "Localhost addresses are blocked" };
+    }
+
+    const privateIpRegex = /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/;
+    if (privateIpRegex.test(parsed.hostname)) {
+      return { valid: false, error: "Private IP ranges are blocked" };
+    }
+
+    if (parsed.hostname.startsWith("169.254")) {
+      return { valid: false, error: "Link-local addresses are blocked" };
+    }
+
+    const forbiddenPorts = [22, 23, 25, 80, 110, 143, 443, 993, 995, 587, 3389, 8080, 8443, 9000];
+    if (parsed.port && forbiddenPorts.includes(parseInt(parsed.port))) {
+      return { valid: false, error: "Forbidden ports are blocked" };
+    }
+
+    const allowedProtocols = ["http:", "https:"];
+    if (!allowedProtocols.includes(parsed.protocol)) {
+      return { valid: false, error: "Only HTTP/HTTPS protocols are allowed" };
+    }
+
+    return { valid: true };
+  } catch (e) {
+    return { valid: false, error: "Invalid URL format" };
+  }
+}
+
+// --- Auth Middleware ---
+function authenticateToken(req, res, next) {
+  const accessToken = req.cookies.accessToken;
+  if (!accessToken) {
+    return res.status(401).json({ error: "No access token provided." });
+  }
+
+  jwt.verify(accessToken, JWT_SECRET, (err, decoded) => {
+    if (err) {
+      return res.status(403).json({ error: "Invalid or expired access token." });
+    }
+    req.user = decoded;
+    next();
+  });
+}
+
+// --- Auth Routes ---
+
+// Register
 app.post("/api/auth/register", authLimiter, async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -85,41 +117,47 @@ app.post("/api/auth/register", authLimiter, async (req, res) => {
       return res.status(400).json({ error: "Email and password are required." });
     }
 
-    if (users[email]) {
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
       return res.status(409).json({ error: "Email already registered." });
     }
 
-    userIdCounter++;
     const userId = uuidv4();
-    const passwordHash = await bcrypt.hash(password, 12);
+    const saltRounds = 12;
+    const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    users[email] = {
-      id: userId,
-      name: name || "User",
-      email,
-      passwordHash,
-    };
-
-    // Create JWT tokens
-    const JWT_SECRET = process.env.JWT_SECRET || "change-me-to-a-strong-secret";
-    const JWT_EXPIRES_IN = "15m";
-    const REFRESH_TOKEN_EXPIRES_IN = "7d";
+    const user = await prisma.user.create({
+      data: {
+        id: userId,
+        name: name || "User",
+        email,
+        passwordHash,
+      },
+    });
 
     const accessToken = jwt.sign({ userId }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-    const refreshToken = jwt.sign({ userId, token: accessToken }, JWT_SECRET, { expiresIn: REFRESH_TOKEN_EXPIRES_IN });
+    const refreshToken = jwt.sign({ userId }, JWT_SECRET, { expiresIn: REFRESH_TOKEN_EXPIRES_IN });
 
-    users[email].accessToken = accessToken;
-    users[email].refreshToken = refreshToken;
+    await prisma.refreshToken.create({
+      data: {
+        hash: refreshToken,
+        userId,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    });
 
     res.cookie("accessToken", accessToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 15 * 60 * 1000,
     });
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
@@ -144,41 +182,58 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
       return res.status(400).json({ error: "Email and password are required." });
     }
 
-    const userData = users[email];
-    if (!userData) {
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
       return res.status(401).json({ error: "Invalid credentials." });
     }
 
-    // In a real app, compare password with stored hash
-    // For demo, accept any password
-    const passwordValid = true;
-
+    const passwordValid = await bcrypt.compare(password, user.passwordHash);
     if (!passwordValid) {
       return res.status(401).json({ error: "Invalid credentials." });
     }
 
-    const accessToken = jwt.sign({ userId: userData.id }, process.env.JWT_SECRET || "change-me-to-a-strong-secret", { expiresIn: "15m" });
-    const refreshToken = jwt.sign({ userId: userData.id, token: accessToken }, process.env.JWT_SECRET || "change-me-to-a-strong-secret", { expiresIn: "7d" });
+    await prisma.refreshToken.updateMany({
+      where: { userId: user.id, revoked: false },
+      data: { revoked: true },
+    });
 
-    userData.accessToken = accessToken;
-    userData.refreshToken = refreshToken;
+    const refreshToken = jwt.sign(
+      { userId: user.id },
+      JWT_SECRET,
+      { expiresIn: REFRESH_TOKEN_EXPIRES_IN }
+    );
+
+    const accessToken = jwt.sign({ userId: user.id }, JWT_SECRET, {
+      expiresIn: JWT_EXPIRES_IN,
+    });
+
+    await prisma.refreshToken.create({
+      data: {
+        hash: refreshToken,
+        userId: user.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    });
 
     res.cookie("accessToken", accessToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 15 * 60 * 1000,
     });
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: NODE_ENV === "production",
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
     res.json({
       success: true,
-      user: { id: userData.id, name: userData.name, email: userData.email },
+      user: { id: user.id, name: user.name, email: user.email },
       message: "Logged in successfully.",
     });
   } catch (error) {
@@ -190,6 +245,14 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
 // Logout
 app.post("/api/auth/logout", async (req, res) => {
   try {
+    const refreshToken = req.cookies.refreshToken;
+    if (refreshToken) {
+      await prisma.refreshToken.updateMany({
+        where: { hash: refreshToken, revoked: false },
+        data: { revoked: true },
+      });
+    }
+
     res.clearCookie("accessToken");
     res.clearCookie("refreshToken");
 
@@ -213,12 +276,14 @@ app.post("/api/auth/refresh", authLimiter, async (req, res) => {
 
     let decoded;
     try {
-      decoded = jwt.verify(refreshToken, process.env.JWT_SECRET || "change-me-to-a-strong-secret");
+      decoded = jwt.verify(refreshToken, JWT_SECRET);
     } catch (err) {
       return res.status(403).json({ error: "Invalid or expired refresh token." });
     }
 
-    const newAccessToken = jwt.sign({ userId: decoded.userId }, process.env.JWT_SECRET || "change-me-to-a-strong-secret", { expiresIn: "15m" });
+    const newAccessToken = jwt.sign({ userId: decoded.userId }, JWT_SECRET, {
+      expiresIn: JWT_EXPIRES_IN,
+    });
 
     res.json({
       success: true,
@@ -233,91 +298,13 @@ app.post("/api/auth/refresh", authLimiter, async (req, res) => {
 
 // --- Website Management ---
 
-// Website routes
-app.post("/api/websites", authLimiter, async (req, res) => {
+// Get all websites for user
+app.get("/api/websites", authenticateToken, async (req, res) => {
   try {
-    const { name, url } = req.body;
-
-    if (!name || !url) {
-      return res.status(400).json({ error: "Name and URL are required." });
-    }
-
-    // Validate URL for SSRF
-    const urlValidation = validateURL(url);
-    if (!urlValidation.valid) {
-      return res.status(400).json({ error: urlValidation.error });
-    }
-
-    // Check if user already has a website with this URL
-    for (const [email, userData] of Object.entries(users)) {
-      if (userData.websites && userData.websites.some(w => w.url === url)) {
-        return res.status(409).json({ error: "Website already added." });
-      }
-    }
-
-    // Scrape the website to extract basic info
-    const fetchResponse = await fetch(url, {
-      method: "GET",
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
-      signal: AbortController ? new AbortController().signal({ timeout: 10000 }) : undefined,
+    const userWebsites = await prisma.website.findMany({
+      where: { userId: req.user.userId },
+      orderBy: { createdAt: "desc" },
     });
-
-    if (!fetchResponse.ok) {
-      return res.status(400).json({ error: "Failed to fetch the website. It might be blocked or unavailable." });
-    }
-
-    const html = await fetchResponse.text();
-
-    // Extract basic info
-    const title = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || name;
-    const canonicalMatch = html.match(/<link[^>]*rel=[\"']canonical[\"'][^>]*href=[\"']([^"']+)[\"']>/i);
-    const canonical = canonicalMatch ? canonicalMatch[1] : url;
-
-    const userId = req.user?.id || Object.keys(users)[0] || uuidv4();
-
-    const websiteId = uuidv4();
-    if (!userData.websites) userData.websites = [];
-    userData.websites.push({
-      id: websiteId,
-      name,
-      url,
-      title,
-      canonical,
-      userId,
-      createdAt: new Date(),
-    });
-
-    res.status(201).json({
-      success: true,
-      website: {
-        id: websiteId,
-        name,
-        url,
-        title,
-        canonical,
-      },
-      message: "Website added successfully.",
-    });
-  } catch (error) {
-    console.error("Website add error:", error);
-    res.status(500).json({ error: "Internal server error." });
-  }
-});
-
-app.get("/api/websites", authLimiter, async (req, res) => {
-  try {
-    const userId = req.user?.id || Object.keys(users)[0] || uuidv4();
-    const userWebsites = [];
-
-    for (const [id, website] of Object.entries(websites)) {
-      if (website.userId === userId) {
-        userWebsites.push(website);
-      }
-    }
-
-    userWebsites.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     res.json({
       success: true,
@@ -329,9 +316,80 @@ app.get("/api/websites", authLimiter, async (req, res) => {
   }
 });
 
-app.get("/api/websites/:id", authLimiter, async (req, res) => {
+// Add website
+app.post("/api/websites", authenticateToken, async (req, res) => {
   try {
-    const website = websites[req.params.id];
+    const { name, url } = req.body;
+
+    if (!name || !url) {
+      return res.status(400).json({ error: "Name and URL are required." });
+    }
+
+    const urlValidation = validateURL(url);
+    if (!urlValidation.valid) {
+      return res.status(400).json({ error: urlValidation.error });
+    }
+
+    const existingWebsite = await prisma.website.findFirst({
+      where: { url, userId: req.user.userId },
+    });
+
+    if (existingWebsite) {
+      return res.status(409).json({ error: "Website already added." });
+    }
+
+    let title = name;
+    let canonical = url;
+
+    try {
+      const fetchResponse = await fetch(url, {
+        method: "GET",
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        },
+        signal: AbortController ? new AbortController().signal : undefined,
+      });
+
+      if (fetchResponse.ok) {
+        const html = await fetchResponse.text();
+        const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+        if (titleMatch) title = titleMatch[1].trim();
+
+        const canonicalMatch = html.match(/<link[^>]*rel=[\"']canonical[\"'][^>]*href=[\"']([^\"']+)[\"']>/i);
+        if (canonicalMatch) canonical = canonicalMatch[1];
+      }
+    } catch (fetchErr) {
+      console.warn("Could not fetch website metadata:", fetchErr.message);
+    }
+
+    const website = await prisma.website.create({
+      data: {
+        name,
+        url,
+        title,
+        canonical,
+        userId: req.user.userId,
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      website,
+      message: "Website added successfully.",
+    });
+  } catch (error) {
+    console.error("Website add error:", error);
+    res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+// Get website by ID
+app.get("/api/websites/:id", authenticateToken, async (req, res) => {
+  try {
+    const website = await prisma.website.findFirst({
+      where: { id: req.params.id, userId: req.user.userId },
+    });
+
     if (!website) {
       return res.status(404).json({ error: "Website not found or access denied." });
     }
@@ -346,16 +404,19 @@ app.get("/api/websites/:id", authLimiter, async (req, res) => {
   }
 });
 
-app.put("/api/websites/:id", authLimiter, async (req, res) => {
+// Update website
+app.put("/api/websites/:id", authenticateToken, async (req, res) => {
   try {
-    const website = websites[req.params.id];
+    const { name, url } = req.body;
+
+    const website = await prisma.website.findFirst({
+      where: { id: req.params.id, userId: req.user.userId },
+    });
+
     if (!website) {
       return res.status(404).json({ error: "Website not found or access denied." });
     }
 
-    const { name, url } = req.body;
-
-    // Validate URL for SSRF if being updated
     if (url) {
       const urlValidation = validateURL(url);
       if (!urlValidation.valid) {
@@ -363,12 +424,27 @@ app.put("/api/websites/:id", authLimiter, async (req, res) => {
       }
     }
 
-    website.name = name || website.name;
-    website.url = url || website.url;
+    if (url && url !== website.url) {
+      const existingWebsite = await prisma.website.findFirst({
+        where: { url, userId: req.user.userId },
+      });
+
+      if (existingWebsite) {
+        return res.status(409).json({ error: "This URL is already added." });
+      }
+    }
+
+    const updatedWebsite = await prisma.website.update({
+      where: { id: req.params.id },
+      data: {
+        name: name || website.name,
+        url: url || website.url,
+      },
+    });
 
     res.json({
       success: true,
-      website,
+      website: updatedWebsite,
       message: "Website updated successfully.",
     });
   } catch (error) {
@@ -377,62 +453,20 @@ app.put("/api/websites/:id", authLimiter, async (req, res) => {
   }
 });
 
-app.post("/api/scrape/manual", authLimiter, async (req, res) => {
+// Delete website
+app.delete("/api/websites/:id", authenticateToken, async (req, res) => {
   try {
-    const { websiteId } = req.body;
+    const website = await prisma.website.findFirst({
+      where: { id: req.params.id, userId: req.user.userId },
+    });
 
-    if (!websiteId) {
-      return res.status(400).json({ error: "Website ID is required." });
-    }
-
-    const website = websites[websiteId];
     if (!website) {
       return res.status(404).json({ error: "Website not found or access denied." });
     }
 
-    // Simulate scrape job
-    const scrapeId = uuidv4();
-    const now = new Date();
-
-    // Record scrape start
-    website.scrapeStartedAt = now;
-
-    // Create a notification
-    const notificationId = uuidv4();
-    if (!notifications[website.userId]) notifications[website.userId] = [];
-    notifications[website.userId].push({
-      id: notificationId,
-      userId: website.userId,
-      type: "scrape_completed",
-      relatedId: scrapeId,
-      isRead: false,
-      createdAt: now,
-      message: `Scrape completed for ${website.name}`,
+    await prisma.website.delete({
+      where: { id: req.params.id },
     });
-
-    res.json({
-      success: true,
-      jobId: scrapeId,
-      websiteId,
-      status: 'completed',
-      message: 'Scrape job completed',
-      title: website.title || "Sample Title",
-      content: "Sample extracted content...",
-    });
-  } catch (error) {
-    console.error("Manual scrape error:", error);
-    res.status(500).json({ error: "Internal server error." });
-  }
-});
-
-app.delete("/api/websites/:id", authLimiter, async (req, res) => {
-  try {
-    const website = websites[req.params.id];
-    if (!website) {
-      return res.status(404).json({ error: "Website not found or access denied." });
-    }
-
-    delete websites[req.params.id];
 
     res.json({
       success: true,
@@ -444,26 +478,133 @@ app.delete("/api/websites/:id", authLimiter, async (req, res) => {
   }
 });
 
-// --- Protected route example ---
-app.get("/api/auth/me", async (req, res) => {
+// --- Manual Scrape ---
+app.post("/api/scrape/manual", authenticateToken, async (req, res) => {
   try {
-    const accessToken = req.cookies.accessToken;
-    if (!accessToken) {
-      return res.status(401).json({ error: "No access token provided." });
+    const { websiteId } = req.body;
+
+    if (!websiteId) {
+      return res.status(400).json({ error: "Website ID is required." });
     }
 
-    let decoded;
+    const website = await prisma.website.findFirst({
+      where: { id: websiteId, userId: req.user.userId },
+    });
+
+    if (!website) {
+      return res.status(404).json({ error: "Website not found or access denied." });
+    }
+
+    const scrapeJobId = uuidv4();
+    const now = new Date();
+
+    await prisma.website.update({
+      where: { id: websiteId },
+      data: { scrapeStartedAt: now },
+    });
+
+    let scrapeResult = { status: "failed", message: "Scrape failed." };
+
     try {
-      decoded = jwt.verify(accessToken, process.env.JWT_SECRET || "change-me-to-a-strong-secret");
-    } catch (err) {
-      return res.status(403).json({ error: "Invalid or expired access token." });
-    }
+      const fetchResponse = await fetch(website.url, {
+        method: "GET",
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        },
+        signal: AbortController ? new AbortController().signal : undefined,
+      });
 
-    const userData = users[decoded.userId] || { id: decoded.userId, name: "User", email: "user@example.com" };
+      if (fetchResponse.ok) {
+        const html = await fetchResponse.text();
+        const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+        const title = titleMatch ? titleMatch[1].trim() : "Untitled";
+
+        const prevSnapshot = await prisma.pageSnapshot.findFirst({
+          where: { websiteId },
+          orderBy: { createdAt: "desc" },
+        });
+
+        let contentChanged = true;
+        let newFingerprint = `snapshot_${websiteId}_${Date.now()}`;
+
+        if (prevSnapshot) {
+          try {
+            const prevData = prevSnapshot.data;
+            const newData = { title, contentLength: html.length };
+            contentChanged = JSON.stringify(prevData) !== JSON.stringify(newData);
+            newFingerprint = prevSnapshot.fingerprint + "_v" + Date.now();
+          } catch {
+            contentChanged = true;
+          }
+        }
+
+        const snapshot = await prisma.pageSnapshot.create({
+          data: {
+            id: uuidv4(),
+            websiteId,
+            data: JSON.stringify({ title, contentLength: html.length }),
+            fingerprint: newFingerprint,
+            scrapeJobId,
+          },
+        });
+
+        if (contentChanged || !prevSnapshot) {
+          await prisma.notification.create({
+            data: {
+              id: uuidv4(),
+              userId: website.userId,
+              type: "scrape_completed",
+              relatedId: scrapeJobId,
+              message: `Scrape completed for ${website.name}${contentChanged ? " - Content changed!" : ""}`,
+            },
+          });
+        }
+
+        await prisma.website.update({
+          where: { id: websiteId },
+          data: { scrapeStartedAt: now },
+        });
+
+        scrapeResult = {
+          success: true,
+          status: "completed",
+          message: contentChanged ? "Content changed detected!" : "No changes detected.",
+          jobId: scrapeJobId,
+          title,
+          contentLength: html.length,
+        };
+      } else {
+        scrapeResult = { status: "failed", message: `HTTP ${fetchResponse.status}` };
+      }
+    } catch (fetchErr) {
+      scrapeResult = { status: "failed", message: fetchErr.message };
+    }
 
     res.json({
       success: true,
-      user: { id: userData.id, name: userData.name, email: userData.email },
+      ...scrapeResult,
+    });
+  } catch (error) {
+    console.error("Manual scrape error:", error);
+    res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+// --- Protected route example ---
+app.get("/api/auth/me", authenticateToken, async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: { id: true, name: true, email: true, createdAt: true },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    res.json({
+      success: true,
+      user,
     });
   } catch (error) {
     console.error("Me error:", error);
@@ -471,13 +612,17 @@ app.get("/api/auth/me", async (req, res) => {
   }
 });
 
-// --- Start server ---
+// --- Start Server ---
 const PORT = process.env.PORT || 4000;
 
 async function startServer() {
   try {
+    await prisma.$connect();
+    console.log("Database connected successfully");
+
     app.listen(PORT, () => {
       console.log(`🚀 WebPulse Backend running on port ${PORT}`);
+      console.log(`📊 Health check: http://localhost:${PORT}/api/health`);
     });
   } catch (error) {
     console.error("Failed to start server:", error);
@@ -490,5 +635,6 @@ startServer();
 // Handle unhandled promise rejections
 process.on("unhandledRejection", (reason) => {
   console.error("Unhandled Promise Rejection:", reason);
-  // Don't crash the process, just log
 });
+
+module.exports = app;

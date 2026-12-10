@@ -1,34 +1,13 @@
-/**
- * Prisma schema for WebPulse authentication and user management.
- * 
- * Models:
- *   - User: stores user credentials and profile data
- *   - Session: short-lived access tokens (JWT stored as hash)
- *   - RefreshToken: long-lived token rotation with revocation
- */
-
-/*----------------------------------------------------------------------------
-  datasource
-----------------------------------------------------------------------------*/
+// Prisma Schema for WebPulse
 datasource db {
   provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
-/*----------------------------------------------------------------------------
-  generator
-----------------------------------------------------------------------------*/
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
-/*----------------------------------------------------------------------------
-  Models
-----------------------------------------------------------------------------*/
-
-/**
- * User model - stores credentials and profile data
- */
 model User {
   id           String   @id @default(uuid())
   name         String?
@@ -44,10 +23,6 @@ model User {
   notifications Notification[]
 }
 
-/**
- * Session model - short-lived access token session
- * JWT hash is stored for revocation tracking
- */
 model Session {
   id           String   @id @default(uuid())
   hash         String   @unique
@@ -56,13 +31,9 @@ model Session {
   createdAt    DateTime @default(now())
   expiresAt    DateTime
 
-  @@ index([expiresAt])
+  @@index([expiresAt])
 }
 
-/**
- * Refresh Token model - long-lived token with rotation and revocation
- * Supports token rotation and invalidation on password change
- */
 model RefreshToken {
   id           String   @id @default(uuid())
   hash         String   @unique
@@ -72,62 +43,65 @@ model RefreshToken {
   createdAt    DateTime @default(now())
   expiresAt    DateTime
 
-  @@ index([userId, revoked, expiresAt])
+  @@index([userId, revoked, expiresAt])
 }
 
-/**
- * PageSnapshot model - stores normalized extracted data snapshots
- * Policy: Only store when content changes (avoid unnecessary duplication)
- */
 model PageSnapshot {
   id           String   @id @default(uuid())
   websiteId    String
   user         User     @relation(fields: [websiteId], references: [id])
-  configHash   String   // Hash of the extraction configuration
-  data         Json     // Normalized extracted data
-  fingerprint  String   // Deterministic SHA-256 hash of normalized data
+  configHash   String
+  data         Json
+  fingerprint  String
   scrapeJobId  String
   createdAt    DateTime @default(now())
 
-  @@ index([websiteId])
-  @@ index([createdAt])
+  @@index([websiteId])
+  @@index([createdAt])
 }
 
-/**
- * Schedule model - recurring monitoring schedules
- * Prevents duplicate jobs when schedules are updated/re-enabled
- */
 model Schedule {
   id           String   @id @default(uuid())
   websiteId    String
   user         User     @relation(fields: [websiteId], references: [id])
-  interval     String   // "1h", "6h", "12h", "24h"
+  interval     String
   timezone     String   // IANA timezone like "America/New_York"
   enabled      Boolean  @default(true)
   nextRunAt    DateTime
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  @@ index([websiteId])
-  @@ index([enabled])
-  @@ index([nextRunAt])
+  @@index([websiteId])
+  @@index([enabled])
+  @@index([nextRunAt])
 }
 
-/**
- * Notification model - in-app notifications for users
- * Types: scrape_completed, scrape_failed, content_changed, config_error
- */
 model Notification {
   id           String   @id @default(uuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id])
-  type         String   // scrape_completed, scrape_failed, content_changed, config_error
-  relatedId    String    // Job ID or Snapshot ID or Website ID
+  userId       String   @relation(fields: [userId], references: [id])
+  type         String
+  relatedId    String
   isRead       Boolean  @default(false)
   createdAt    DateTime @default(now())
-  message      String   // Human-readable message
+  message      String
 
-  @@ index([userId])
-  @@ index([isRead])
-  @@ index([createdAt])
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+}
+
+model Website {
+  id           String   @id @default(uuid())
+  name         String
+  url          String
+  title        String?
+  canonical    String
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  scrapeStartedAt   DateTime?
+  lastScrapedAt    DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([websiteId])
+  @@index([userId])
 }
