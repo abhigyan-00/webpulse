@@ -5,8 +5,8 @@ const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
-import cookieParser from "cookie-parser";
-import { PrismaClient } from "@prisma/client";
+const cookieParser = require("cookie-parser");
+const { PrismaClient } = require("@prisma/client");
 const { v4: uuidv4 } = require("uuid");
 const cron = require("node-cron");
 
