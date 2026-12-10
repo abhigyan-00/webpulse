@@ -21,6 +21,7 @@ model User {
   pageSnapshots PageSnapshot[]
   schedules     Schedule[]
   notifications Notification[]
+  websites      Website[]
 }
 
 model Session {
@@ -78,7 +79,8 @@ model Schedule {
 
 model Notification {
   id           String   @id @default(uuid())
-  userId       String   @relation(fields: [userId], references: [id])
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
   type         String
   relatedId    String
   isRead       Boolean  @default(false)
@@ -102,6 +104,5 @@ model Website {
   lastScrapedAt    DateTime?
   createdAt    DateTime @default(now())
 
-  @@index([websiteId])
   @@index([userId])
 }
