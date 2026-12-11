@@ -6,6 +6,8 @@ import { toast } from 'react-hot-toast';
 import { Sidebar } from '@/components/Sidebar';
 import { api } from '@/lib/api';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://webpulse-d3uc.onrender.com';
+
 interface Schedule {
   id: string;
   websiteId: string;
@@ -21,6 +23,8 @@ interface Website {
   name: string;
   url: string;
 }
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://webpulse-d3uc.onrender.com';
 
 export default function SchedulingPage() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -42,7 +46,7 @@ export default function SchedulingPage() {
     try {
       const [websitesRes, schedulesRes] = await Promise.all([
         api.getWebsites(),
-        fetch('http://localhost:4000/api/schedules', { credentials: 'include' }),
+        fetch(`${API_BASE}/api/schedules`, { credentials: 'include' }),
       ]);
 
       setWebsites(websitesRes.websites || []);
@@ -63,7 +67,7 @@ export default function SchedulingPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch('http://localhost:4000/api/schedules', {
+      const res = await fetch(`${API_BASE}/api/schedules`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -92,7 +96,7 @@ export default function SchedulingPage() {
 
   async function toggleSchedule(id: string, enabled: boolean) {
     try {
-      const res = await fetch(`http://localhost:4000/api/schedules/${id}`, {
+      const res = await fetch(`${API_BASE}/api/schedules/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -117,7 +121,7 @@ export default function SchedulingPage() {
     if (!confirm('Are you sure you want to delete this schedule?')) return;
 
     try {
-      const res = await fetch(`http://localhost:4000/api/schedules/${id}`, {
+      const res = await fetch(`${API_BASE}/api/schedules/${id}`, {
         method: 'DELETE',
         credentials: 'include',
       });

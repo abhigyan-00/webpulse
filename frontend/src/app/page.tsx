@@ -11,7 +11,7 @@ export default function HomePage() {
   const router = useRouter();
 
   useEffect(() => {
-    fetch('http://localhost:4000/api/auth/me', { credentials: 'include' })
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'https://webpulse-d3uc.onrender.com'}/api/auth/me`, { credentials: 'include' })
       .then((res) => {
         if (res.ok) {
           setIsAuthenticated(true);
