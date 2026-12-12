@@ -24,8 +24,6 @@ interface Website {
   url: string;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://webpulse-d3uc.onrender.com';
-
 export default function SchedulingPage() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [websites, setWebsites] = useState<Website[]>([]);
