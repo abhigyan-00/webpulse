@@ -16,8 +16,20 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      await api.login(email, password);
-      toast.success('Login successful!');
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'https://webpulse-d3uc.onrender.com'}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Login failed');
+      }
+
+      toast.success('Logged in successfully!');
       router.push('/dashboard');
     } catch (error: any) {
       toast.error(error.message || 'Login failed');
@@ -36,9 +48,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Email address
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Email address</label>
             <input
               type="email"
               value={email}
@@ -50,9 +60,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Password
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
             <input
               type="password"
               value={password}
@@ -61,22 +69,6 @@ export default function LoginPage() {
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
               placeholder="••••••••••••"
             />
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <input
-                id="remember-me"
-                type="checkbox"
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 focus:ring-offset-0"
-              />
-              <label className="ml-2 text-sm text-gray-600" htmlFor="remember-me">
-                Remember me
-              </label>
-            </div>
-            <a href="#" className="text-sm text-blue-600 hover:text-blue-500 hover:underline">
-              Forgot password?
-            </a>
           </div>
 
           <button
