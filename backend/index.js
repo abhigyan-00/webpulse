@@ -19,7 +19,7 @@ const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "15m";
 const REFRESH_TOKEN_EXPIRES_IN = process.env.REFRESH_TOKEN_EXPIRES_IN || "7d";
 const PORT = process.env.PORT || 4000;
 const NODE_ENV = process.env.NODE_ENV || "development";
-const ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:3000,http://localhost:3001,https://webpulse-9qwo52ek3-abhigyan72s-projects.vercel.app").split(",").map(s => s.trim());
+const ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:3000,http://localhost:3001,https://webpulse-9qwo52ek3-abhigyan72s-projects.vercel.app,https://webpulse-cngc70eed-abhigyan72s-projects.vercel.app").split(",").map(s => s.trim());
 
 // --- Middleware ---
 app.use(helmet());
