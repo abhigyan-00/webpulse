@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Sidebar } from '@/components/Sidebar';
+import { api } from '@/lib/api';
 
 export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -45,10 +46,8 @@ export default function HomePage() {
         <Sidebar />
         <main className="flex-1 p-6 bg-gray-50 min-h-screen">
           <div className="max-w-2xl mx-auto text-center py-20">
-            <h1 className="text-4xl font-bold text-gray-900 mb-4">WebPulse</h1>
-            <p className="text-gray-600 mb-8">
-              You're logged in. Redirecting to your dashboard...
-            </p>
+            <h1 className="text-4xl font-bold text-gray-900">WebPulse</h1>
+            <p className="text-gray-600 mb-8">You're logged in. Redirecting to your dashboard...</p>
             <button
               onClick={() => router.push('/dashboard')}
               className="bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors"
@@ -66,10 +65,9 @@ export default function HomePage() {
       <div className="max-w-md w-full px-4">
         <div className="bg-white rounded-2xl shadow-lg p-8">
           <h2 className="text-3xl font-bold text-center text-gray-900 mb-2">WebPulse</h2>
-          <p className="text-center text-gray-600 mb-8">
+          <p className="text-gray-600 text-center mb-8">
             Monitor your websites and get notified of changes
           </p>
-
           <div className="space-y-4">
             <button
               onClick={() => router.push('/auth/register')}
@@ -84,12 +82,8 @@ export default function HomePage() {
               Sign In
             </button>
           </div>
-
           <p className="text-center text-sm text-gray-500 mt-6">
-            Already have an account?{' '}
-            <a href="/auth/login" className="text-blue-600 hover:underline">
-              Sign in here
-            </a>
+            Already have an account? <a href="/auth/login" className="text-blue-600 hover:underline">Sign in here</a>
           </p>
         </div>
       </div>
