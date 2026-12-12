@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { toast } from 'react-hot-toast';
-import { Sidebar } from '@/components/Sidebar';
-import { api } from '@/lib/api';
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
+import Sidebar from "@/components/Sidebar";
+import Link from "next/link";
 
 export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -12,11 +12,15 @@ export default function HomePage() {
   const router = useRouter();
 
   useEffect(() => {
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'https://webpulse-d3uc.onrender.com'}/api/auth/me`, { credentials: 'include' })
+    const API_BASE =
+      process.env.NEXT_PUBLIC_API_URL ||
+      "https://webpulse-d3uc.onrender.com";
+
+    fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
       .then((res) => {
         if (res.ok) {
           setIsAuthenticated(true);
-          router.push('/dashboard');
+          router.push("/dashboard");
         } else {
           setIsAuthenticated(false);
         }
@@ -49,7 +53,7 @@ export default function HomePage() {
             <h1 className="text-4xl font-bold text-gray-900">WebPulse</h1>
             <p className="text-gray-600 mb-8">You're logged in. Redirecting to your dashboard...</p>
             <button
-              onClick={() => router.push('/dashboard')}
+              onClick={() => router.push("/dashboard")}
               className="bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors"
             >
               Go to Dashboard
@@ -70,20 +74,23 @@ export default function HomePage() {
           </p>
           <div className="space-y-4">
             <button
-              onClick={() => router.push('/auth/register')}
+              onClick={() => router.push("/auth/register")}
               className="w-full py-3 px-4 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
             >
               Create Account
             </button>
             <button
-              onClick={() => router.push('/auth/login')}
+              onClick={() => router.push("/auth/login")}
               className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
             >
               Sign In
             </button>
           </div>
           <p className="text-center text-sm text-gray-500 mt-6">
-            Already have an account? <a href="/auth/login" className="text-blue-600 hover:underline">Sign in here</a>
+            Already have an account?{" "}
+            <a href="/auth/login" className="text-blue-600 hover:underline">
+              Sign in here
+            </a>
           </p>
         </div>
       </div>
