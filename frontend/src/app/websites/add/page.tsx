@@ -10,6 +10,7 @@ export default function AddWebsitePage() {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
 
   async function handleAddWebsite(e: React.FormEvent) {
@@ -39,8 +40,15 @@ export default function AddWebsitePage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-lg p-8">
+    <div className="min-h-screen bg-gray-50 p-4">
+      <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen((p) => !p)} />
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <main className={`flex-1 p-6 max-w-md mx-auto ${sidebarOpen ? 'md:hidden' : ''}`}>
         <h2 className="text-2xl font-bold text-center text-gray-900 mb-2">Add Website</h2>
         <p className="text-gray-600 text-center mb-8">Monitor any website for changes</p>
         <form onSubmit={handleAddWebsite} className="space-y-4">
@@ -76,7 +84,7 @@ export default function AddWebsitePage() {
             {isLoading ? "Adding..." : "Add Website"}
           </button>
         </form>
-      </div>
+      </main>
     </div>
   );
 }

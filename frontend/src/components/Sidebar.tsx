@@ -3,14 +3,31 @@
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 
-export default function Sidebar({ userName }: { userName?: string } = {}) {
+interface SidebarProps {
+  userName?: string;
+  open?: boolean;
+  onToggle?: () => void;
+}
+
+export default function Sidebar({ userName, open = true, onToggle }: SidebarProps = {}) {
   const { user, logout } = useAuth();
 
   const displayName = userName || user?.name || 'User';
 
   return (
-    <aside className="fixed left-0 top-0 h-full w-64 bg-gray-800 text-white transform -translate-x-full sm:translate-x-0 transition-transform duration-300 z-50 border-r border-gray-700">
+    <aside
+      className={`fixed left-0 top-0 h-full w-64 bg-gray-800 text-white transform transition-transform duration-300 z-50 border-r border-gray-700 ${open ? 'translate-x-0' : '-translate-x-full sm:translate-x-0'}`}
+    >
       <div className="flex items-center justify-between py-6 px-4">
+        <button
+          onClick={onToggle}
+          className="md:hidden p-2 text-gray-300 hover:text-white"
+          aria-label="Close menu"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center">
             <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">

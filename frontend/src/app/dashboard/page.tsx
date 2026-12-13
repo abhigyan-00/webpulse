@@ -24,6 +24,7 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [scraping, setScraping] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -156,8 +157,14 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
-      <main className="flex-1 p-6 lg:pl-80 bg-gray-50 min-h-screen">
+      <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen((p) => !p)} />
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <main className={`flex-1 p-6 lg:pl-80 bg-gray-50 min-h-screen ${sidebarOpen ? 'md:hidden' : ''}`}>
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-8">
             <div>
@@ -172,7 +179,6 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          {/* Quick Action Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
               <p className="text-gray-500 text-sm font-medium">Total Websites</p>
@@ -201,7 +207,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Feature Shortcuts */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {quickActions.map((action) => (
               <Link
@@ -255,68 +260,70 @@ export default function DashboardPage() {
                 </Link>
               </div>
             ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200">
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Name</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">URL</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Title</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Last Scraped</th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {websites.map((w) => (
-                    <tr key={w.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="font-medium text-gray-900">{w.name}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <a href={w.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 text-xs hover:underline truncate max-w-xs block">
-                          {w.url}
-                        </a>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-gray-600 text-xs">{w.title || "—"}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="px-2 py-1 bg-green-100 text-green-600 rounded text-xs font-medium">Active</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-xs text-gray-500">
-                          {w.last_scraped_at ? new Date(w.last_scraped_at).toLocaleString() : "Never"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <Link
-                          href={`/websites/${w.id}`}
-                          className="px-3 py-1.5 text-xs text-blue-600 rounded-md hover:bg-blue-50 transition-colors"
-                        >
-                          View
-                        </Link>
-                        <button
-                          onClick={() => handleManualScrape(w.id)}
-                          disabled={scraping === w.id}
-                          className={`ml-2 px-3 py-1.5 text-xs rounded-md transition-colors ${
-                            scraping === w.id
-                              ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                              : "text-green-600 hover:bg-green-50"
-                          }`}
-                        >
-                          {scraping === w.id ? "Scraping..." : "Scrape"}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(w.id)}
-                          className="ml-2 px-3 py-1.5 text-xs text-red-600 rounded-md hover:bg-red-50 transition-colors"
-                        >
-                          Delete
-                        </button>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 border-b border-gray-200">
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Name</th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">URL</th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Title</th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Last Scraped</th>
+                      <th className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {websites.map((w) => (
+                      <tr key={w.id} className="hover:bg-gray-50/50 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="font-medium text-gray-900">{w.name}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <a href={w.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 text-xs hover:underline truncate max-w-xs block">
+                            {w.url}
+                          </a>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-gray-600 text-xs">{w.title || "—"}</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="px-2 py-1 bg-green-100 text-green-600 rounded text-xs font-medium">Active</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-xs text-gray-500">
+                            {w.last_scraped_at ? new Date(w.last_scraped_at).toLocaleString() : "Never"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <Link
+                            href={`/websites/${w.id}`}
+                            className="px-3 py-1.5 text-xs text-blue-600 rounded-md hover:bg-blue-50 transition-colors"
+                          >
+                            View
+                          </Link>
+                          <button
+                            onClick={() => handleManualScrape(w.id)}
+                            disabled={scraping === w.id}
+                            className={`ml-2 px-3 py-1.5 text-xs rounded-md transition-colors ${
+                              scraping === w.id
+                                ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                                : "text-green-600 hover:bg-green-50"
+                            }`}
+                          >
+                            {scraping === w.id ? "Scraping..." : "Scrape"}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(w.id)}
+                            className="ml-2 px-3 py-1.5 text-xs text-red-600 rounded-md hover:bg-red-50 transition-colors"
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </div>

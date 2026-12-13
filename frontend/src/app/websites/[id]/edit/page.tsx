@@ -12,6 +12,7 @@ export default function WebsiteEditPage() {
   const [url, setUrl] = useState("");
   const [loading, setIsLoading] = useState(false);
   const [isLoadingInitial, setIsLoadingInitial] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -72,7 +73,14 @@ export default function WebsiteEditPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-xl mx-auto">
+      <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen((p) => !p)} />
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <main className={`flex-1 p-6 lg:pl-80 max-w-xl mx-auto ${sidebarOpen ? 'md:hidden' : ''}`}>
         <h1 className="text-2xl font-bold text-gray-900 mb-6">Edit Website</h1>
         <form onSubmit={handleUpdate} className="space-y-4">
           <div>
@@ -114,7 +122,7 @@ export default function WebsiteEditPage() {
         >
           ← Back to Dashboard
         </button>
-      </div>
+      </main>
     </div>
   );
 }

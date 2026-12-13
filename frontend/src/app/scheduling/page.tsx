@@ -31,6 +31,7 @@ export default function SchedulingPage() {
   const [newInterval, setNewInterval] = useState('24h');
   const [newTimezone, setNewTimezone] = useState('UTC');
   const [newWebsiteId, setNewWebsiteId] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
 
   const intervals = ['1h', '6h', '12h', '24h'];
@@ -149,105 +150,111 @@ export default function SchedulingPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="flex">
-        <Sidebar />
-        <main className="flex-1 p-8 lg:pl-80 bg-gray-50 min-h-screen">
-          <div className="max-w-4xl mx-auto">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">Scheduling</h1>
-                <p className="text-gray-600 text-sm">
-                  Set up automatic scraping for your monitored websites
-                </p>
-              </div>
-              <button
-                onClick={() => router.push('/dashboard')}
-                className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7v18" />
-                </svg>
-                Back to Dashboard
-              </button>
+      <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen((p) => !p)} />
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <main className={`flex-1 p-6 lg:pl-80 bg-gray-50 min-h-screen ${sidebarOpen ? 'md:hidden' : ''}`}>
+        <div className="max-w-4xl mx-auto">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Scheduling</h1>
+              <p className="text-gray-600 text-sm">
+                Set up automatic scraping for your monitored websites
+              </p>
             </div>
+            <button
+              onClick={() => router.push('/dashboard')}
+              className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7v18" />
+              </svg>
+              Back to Dashboard
+            </button>
+          </div>
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 mb-8">
-              <h2 className="text-xl font-semibold text-gray-900 mb-4">Create New Schedule</h2>
-              <form onSubmit={handleAddSchedule} className="space-y-5">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 mb-8">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Create New Schedule</h2>
+            <form onSubmit={handleAddSchedule} className="space-y-5">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Website
+                </label>
+                <select
+                  value={newWebsiteId}
+                  onChange={(e) => setNewWebsiteId(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                >
+                  <option value="">Select a website</option>
+                  {websites.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.url})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Website
+                    Interval
                   </label>
                   <select
-                    value={newWebsiteId}
-                    onChange={(e) => setNewWebsiteId(e.target.value)}
+                    value={newInterval}
+                    onChange={(e) => setNewInterval(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
                   >
-                    <option value="">Select a website</option>
-                    {websites.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name} ({w.url})
+                    {intervals.map((iv) => (
+                      <option key={iv} value={iv}>
+                        Every {iv}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Interval
-                    </label>
-                    <select
-                      value={newInterval}
-                      onChange={(e) => setNewInterval(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                    >
-                      {intervals.map((iv) => (
-                        <option key={iv} value={iv}>
-                          Every {iv}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Timezone
-                    </label>
-                    <select
-                      value={newTimezone}
-                      onChange={(e) => setNewTimezone(e.target.value)}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                    >
-                      {timezones.map((tz) => (
-                        <option key={tz} value={tz}>
-                          {tz}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Timezone
+                  </label>
+                  <select
+                    value={newTimezone}
+                    onChange={(e) => setNewTimezone(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                  >
+                    {timezones.map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading || !newWebsiteId}
-                  className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  {isLoading ? 'Creating...' : 'Create Schedule'}
-                </button>
-              </form>
-            </div>
-
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Active Schedules</h2>
-            {schedules.length === 0 ? (
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-                <p className="text-gray-500">No schedules created yet.</p>
-                <p className="text-xs text-gray-400 mt-2">
-                  Add a website first, then create a schedule to automatically scrape it.
-                </p>
               </div>
-            ) : (
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+
+              <button
+                type="submit"
+                disabled={isLoading || !newWebsiteId}
+                className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {isLoading ? 'Creating...' : 'Create Schedule'}
+              </button>
+            </form>
+          </div>
+
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Active Schedules</h2>
+          {schedules.length === 0 ? (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+              <p className="text-gray-500">No schedules created yet.</p>
+              <p className="text-xs text-gray-400 mt-2">
+                Add a website first, then create a schedule to automatically scrape it.
+              </p>
+            </div>
+          ) : (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+              <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200">
@@ -319,10 +326,10 @@ export default function SchedulingPage() {
                   </tbody>
                 </table>
               </div>
-            )}
-          </div>
-        </main>
-      </div>
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

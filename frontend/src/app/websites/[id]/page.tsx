@@ -22,6 +22,7 @@ export default function WebsitePage() {
   const { id } = useParams<{ id: string }>();
   const [website, setWebsite] = useState<Website | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -95,8 +96,14 @@ export default function WebsitePage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
-      <main className="flex-1 p-6 lg:pl-80 bg-gray-50 min-h-screen">
+      <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen((p) => !p)} />
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <main className={`flex-1 p-6 lg:pl-80 bg-gray-50 min-h-screen ${sidebarOpen ? 'md:hidden' : ''}`}>
         <div className="max-w-6xl mx-auto">
           <header className="flex items-center justify-between mb-6">
             <div>
