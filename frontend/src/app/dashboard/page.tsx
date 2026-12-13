@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const [websites, setWebsites] = useState<Website[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [scraping, setScraping] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -59,12 +60,15 @@ export default function DashboardPage() {
   }
 
   async function handleManualScrape(websiteId: string) {
+    setScraping(websiteId);
     try {
       await api.scrapeWebsite(websiteId);
       toast.success("Scrape job started!");
       loadWebsites();
     } catch (error: any) {
       toast.error(error.message || "Scrape failed");
+    } finally {
+      setScraping(null);
     }
   }
 
@@ -78,6 +82,30 @@ export default function DashboardPage() {
       toast.error(error.message || "Failed to delete website");
     }
   }
+
+  const quickActions = [
+    {
+      title: "Add Website",
+      description: "Start monitoring a new website",
+      href: "/websites/add",
+      color: "bg-blue-600 hover:bg-blue-700",
+      icon: "plus",
+    },
+    {
+      title: "Notifications",
+      description: "View scrape alerts and updates",
+      href: "/notifications",
+      color: "bg-purple-600 hover:bg-purple-700",
+      icon: "bell",
+    },
+    {
+      title: "Scheduling",
+      description: "Set up automatic recurring scrapes",
+      href: "/scheduling",
+      color: "bg-indigo-600 hover:bg-indigo-700",
+      icon: "clock",
+    },
+  ];
 
   if (isLoading) {
     return (
@@ -144,7 +172,8 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-8">
+          {/* Quick Action Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
               <p className="text-gray-500 text-sm font-medium">Total Websites</p>
               <p className="text-2xl font-bold text-gray-900">{websites.length}</p>
@@ -153,11 +182,67 @@ export default function DashboardPage() {
               <p className="text-gray-500 text-sm font-medium">Active Monitors</p>
               <p className="text-2xl font-bold text-gray-900">{websites.length}</p>
             </div>
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+              <p className="text-gray-500 text-sm font-medium">Quick Actions</p>
+              <div className="flex gap-2 mt-2">
+                <button
+                  onClick={() => router.push("/websites/add")}
+                  className="flex-1 px-3 py-2 bg-blue-600 text-white text-xs rounded-md hover:bg-blue-700 transition-colors"
+                >
+                  Add Site
+                </button>
+                <button
+                  onClick={() => router.push("/notifications")}
+                  className="flex-1 px-3 py-2 bg-purple-600 text-white text-xs rounded-md hover:bg-purple-700 transition-colors"
+                >
+                  Notifications
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Feature Shortcuts */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            {quickActions.map((action) => (
+              <Link
+                key={action.title}
+                href={action.href}
+                className={`group ${action.color} text-white rounded-xl p-6 shadow-sm hover:shadow-md transition-all transform hover:-translate-y-1`}
+              >
+                <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center mb-4 group-hover:bg-white/30 transition-colors">
+                  {action.icon === "plus" && (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                  )}
+                  {action.icon === "bell" && (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.343C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                  )}
+                  {action.icon === "clock" && (
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  )}
+                </div>
+                <h3 className="font-semibold text-lg mb-1">{action.title}</h3>
+                <p className="text-opacity-80 text-sm">{action.description}</p>
+              </Link>
+            ))}
           </div>
 
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200">
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900">Your Websites</h2>
+              {websites.length > 0 && (
+                <Link
+                  href="/websites/add"
+                  className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded hover:bg-blue-100 transition-colors"
+                >
+                  + Add More
+                </Link>
+              )}
             </div>
             {websites.length === 0 ? (
               <div className="p-8 text-center">
@@ -212,9 +297,14 @@ export default function DashboardPage() {
                         </Link>
                         <button
                           onClick={() => handleManualScrape(w.id)}
-                          className="ml-2 px-3 py-1.5 text-xs text-green-600 rounded-md hover:bg-green-50 transition-colors"
+                          disabled={scraping === w.id}
+                          className={`ml-2 px-3 py-1.5 text-xs rounded-md transition-colors ${
+                            scraping === w.id
+                              ? "bg-gray-200 text-gray-500 cursor-not-allowed"
+                              : "text-green-600 hover:bg-green-50"
+                          }`}
                         >
-                          Scrape
+                          {scraping === w.id ? "Scraping..." : "Scrape"}
                         </button>
                         <button
                           onClick={() => handleDelete(w.id)}
