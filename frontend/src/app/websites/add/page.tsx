@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 export default function AddWebsitePage() {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
-  const [loading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
   async function handleAddWebsite(e: React.FormEvent) {
