@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 
-export function Sidebar({ userName }: { userName?: string } = {}) {
+export default function Sidebar({ userName }: { userName?: string } = {}) {
   const { user, logout } = useAuth();
 
   const displayName = userName || user?.name || 'User';
