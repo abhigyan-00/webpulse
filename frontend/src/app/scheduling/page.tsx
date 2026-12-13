@@ -6,7 +6,7 @@ import { toast } from 'react-hot-toast';
 import { Sidebar } from '@/components/Sidebar';
 import { api } from '@/lib/api';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://webpulse-d3uc.onrender.com';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 interface Schedule {
   id: string;

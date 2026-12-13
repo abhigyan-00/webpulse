@@ -13,8 +13,7 @@ export default function HomePage() {
 
   useEffect(() => {
     const API_BASE =
-      process.env.NEXT_PUBLIC_API_URL ||
-      "https://webpulse-d3uc.onrender.com";
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
     fetch(`${API_BASE}/api/auth/me`, { credentials: "include" })
       .then((res) => {

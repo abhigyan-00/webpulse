@@ -19,7 +19,7 @@ const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "15m";
 const REFRESH_TOKEN_EXPIRES_IN = process.env.REFRESH_TOKEN_EXPIRES_IN || "7d";
 const PORT = process.env.PORT || 4000;
 const NODE_ENV = process.env.NODE_ENV || "development";
-const ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:3000,http://localhost:3001,https://webpulse-9qwo52ek3-abhigyan72s-projects.vercel.app,https://webpulse-cngc70eed-abhigyan72s-projects.vercel.app").split(",").map(s => s.trim());
+const ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:3000,http://localhost:3001,https://webpulse-9qwo52ek3-abhigyan72s-projects.vercel.app,https://webpulse-cngc70eed-abhigyan72s-projects.vercel.app,https://webpulse-hf9kcnrpq-abhigyan72s-projects.vercel.app").split(",").map(s => s.trim());
 
 // --- Middleware ---
 app.use(helmet());
@@ -68,7 +68,7 @@ function validateURL(urlString) {
 
     if (parsed.hostname.startsWith("169.254")) return { valid: false, error: "Link-local addresses are blocked" };
 
-    const forbiddenPorts = [22, 23, 25, 80, 110, 143, 443, 993, 995, 587, 3389, 8080, 8443, 9000];
+    const forbiddenPorts = [22, 23, 25, 110, 143, 993, 995, 587, 3389, 8080, 8443, 9000];
     if (parsed.port && forbiddenPorts.includes(parseInt(parsed.port))) return { valid: false, error: "Forbidden ports are blocked" };
 
     const allowedProtocols = ["http:", "https:"];
@@ -118,8 +118,9 @@ app.post("/api/auth/register", authLimiter, async (req, res) => {
       data: { hash: refreshToken, userId, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
     });
 
-    res.cookie("accessToken", accessToken, { httpOnly: true, secure: NODE_ENV === "production", sameSite: "lax", maxAge: 15 * 60 * 1000 });
-    res.cookie("refreshToken", refreshToken, { httpOnly: true, secure: NODE_ENV === "production", sameSite: "lax", maxAge: 7 * 24 * 60 * 60 * 1000 });
+    const isSecure = NODE_ENV === "production";
+    res.cookie("accessToken", accessToken, { httpOnly: true, secure: isSecure, sameSite: isSecure ? "none" : "lax", maxAge: 15 * 60 * 1000 });
+    res.cookie("refreshToken", refreshToken, { httpOnly: true, secure: isSecure, sameSite: isSecure ? "none" : "lax", maxAge: 7 * 24 * 60 * 60 * 1000 });
 
     res.status(201).json({ success: true, user: { id: userId, name: name || "User", email }, message: "Registered successfully" });
   } catch (error) {
@@ -147,8 +148,9 @@ app.post("/api/auth/login", authLimiter, async (req, res) => {
 
     await prisma.refreshToken.create({ data: { hash: refreshToken, userId: user.id, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) } });
 
-    res.cookie("accessToken", accessToken, { httpOnly: true, secure: NODE_ENV === "production", sameSite: "lax", maxAge: 15 * 60 * 1000 });
-    res.cookie("refreshToken", refreshToken, { httpOnly: true, secure: NODE_ENV === "production", sameSite: "lax", maxAge: 7 * 24 * 60 * 60 * 1000 });
+    const isSecure = NODE_ENV === "production";
+    res.cookie("accessToken", accessToken, { httpOnly: true, secure: isSecure, sameSite: isSecure ? "none" : "lax", maxAge: 15 * 60 * 1000 });
+    res.cookie("refreshToken", refreshToken, { httpOnly: true, secure: isSecure, sameSite: isSecure ? "none" : "lax", maxAge: 7 * 24 * 60 * 60 * 1000 });
 
     res.json({ success: true, user: { id: user.id, name: user.name, email: user.email }, message: "Logged in" });
   } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
@@ -181,7 +183,7 @@ app.get("/api/websites", authenticateToken, async (req, res) => {
   try {
     const websites = await prisma.website.findMany({ where: { userId: req.user.userId }, orderBy: { createdAt: "desc" } });
     res.json({ success: true, websites });
-  } catch (error) { console.error(e); res.status(500).json({ error: "Server error" }); }
+  } catch (error) { console.error(error); res.status(500).json({ error: "Server error" }); }
 });
 
 // Add website
@@ -267,7 +269,7 @@ app.post("/api/scrape/manual", authenticateToken, async (req, res) => {
     try {
       const response = await fetch(website.url, { method: "GET", headers: { "User-Agent": "Mozilla/5.0" } });
       if (response.ok) {
-        const html = await fetchResponse.text();
+        const html = await response.text();
         const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
         const title = titleMatch ? titleMatch[1].trim() : "Untitled";
 
@@ -285,7 +287,7 @@ app.post("/api/scrape/manual", authenticateToken, async (req, res) => {
         }
 
         await prisma.pageSnapshot.create({
-          data: { id: uuidv4(), websiteId, data: JSON.stringify({ title, contentLength: html.length }), fingerprint: newFingerprint, scrapeJobId },
+          data: { id: uuidv4(), websiteId, data: { title, contentLength: html.length }, fingerprint: newFingerprint, scrapeJobId: jobId },
         });
 
         if (contentChanged || !prevSnapshot) {
@@ -294,7 +296,7 @@ app.post("/api/scrape/manual", authenticateToken, async (req, res) => {
           });
         }
 
-        await prisma.website.update({ where: { id: websiteId }, data: { scrapeStartedAt: now } });
+        await prisma.website.update({ where: { id: websiteId }, data: { scrapeStartedAt: new Date() } });
 
         res.json({ success: true, status: "completed", message: contentChanged ? "Content changed!" : "No changes", jobId, title, contentLength: html.length });
       } else {

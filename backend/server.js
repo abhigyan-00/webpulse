@@ -169,7 +169,7 @@ function validateURL(urlString) {
     }
 
     // Block forbidden ports
-    const forbiddenPorts = [22, 23, 25, 80, 110, 143, 443, 993, 995, 587, 3389, 8080, 8443, 9000];
+    const forbiddenPorts = [22, 23, 25, 110, 143, 993, 995, 587, 3389, 8080, 8443, 9000];
     if (parsed.port && forbiddenPorts.includes(parseInt(parsed.port))) {
       return { valid: false, error: 'Forbidden ports are blocked' };
     }
@@ -254,16 +254,17 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
         );
 
         // Set cookies
+        const isSecure = process.env.NODE_ENV === 'production';
         res.cookie('accessToken', accessToken, {
           httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
+          secure: isSecure,
+          sameSite: isSecure ? 'none' : 'lax',
           maxAge: 15 * 60 * 1000,
         });
         res.cookie('refreshToken', refreshToken, {
           httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
+          secure: isSecure,
+          sameSite: isSecure ? 'none' : 'lax',
           maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
@@ -318,16 +319,17 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       [refreshTokenId, refreshToken, user.id, expiresAt]
     );
 
+    const isSecure = process.env.NODE_ENV === 'production';
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      secure: isSecure,
+      sameSite: isSecure ? 'none' : 'lax',
       maxAge: 15 * 60 * 1000,
     });
     res.cookie('refreshToken', refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      secure: isSecure,
+      sameSite: isSecure ? 'none' : 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -396,10 +398,11 @@ app.post('/api/auth/refresh', authLimiter, async (req, res) => {
 
       const newAccessToken = jwt.sign({ userId: decoded.userId }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 
+      const isSecure = process.env.NODE_ENV === 'production';
       res.cookie('accessToken', newAccessToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        secure: isSecure,
+        sameSite: isSecure ? 'none' : 'lax',
         maxAge: 15 * 60 * 1000,
       });
 
