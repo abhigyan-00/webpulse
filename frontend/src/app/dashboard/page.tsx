@@ -1,10 +1,11 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { toast } from 'react-hot-toast';
-import { Sidebar } from '@/components/Sidebar';
-import { api } from '@/lib/api';
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
+import Sidebar from "@/components/Sidebar";
+import Link from "next/link";
+import { api } from "@/lib/api";
 
 interface Website {
   id: string;
@@ -26,19 +27,19 @@ export default function DashboardPage() {
 
   useEffect(() => {
     checkAuthAndLoad();
-  }, []);
+  }, [router]);
 
   async function checkAuthAndLoad() {
     try {
       const res = await api.me();
       if (!res.success) {
-        toast.error('Please log in to view dashboard');
-        router.push('/auth/login');
+        toast.error("Please log in to view dashboard");
+        router.push("/auth/login");
         return;
       }
       loadWebsites();
-    } catch {
-      router.push('/auth/login');
+    } catch (err) {
+      router.push("/auth/login");
     } finally {
       setIsLoading(false);
     }
@@ -49,40 +50,40 @@ export default function DashboardPage() {
       const data = await api.getWebsites();
       setWebsites(data.websites || []);
     } catch (error: any) {
-      toast.error(error.message || 'Failed to load websites');
+      toast.error(error.message || "Failed to load websites");
     } finally {
       setIsLoading(false);
     }
   }
 
-  async function handleScrape(websiteId: string) {
+  async function handleManualScrape(websiteId: string) {
     try {
-      await api.scrapeWebsite(websiteId);
-      toast.success('Scrape job started!');
+      await api.scrapeManual(websiteId);
+      toast.success("Scrape job started!");
       loadWebsites();
     } catch (error: any) {
-      toast.error(error.message || 'Scrape failed');
+      toast.error(error.message || "Scrape failed");
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm('Are you sure you want to delete this website?')) return;
+  async function handleDelete(websiteId: string) {
+    if (!confirm("Are you sure you want to delete this website?")) return;
     try {
       await api.deleteWebsite(id);
-      toast.success('Website deleted');
+      toast.success("Website deleted");
       loadWebsites();
     } catch (error: any) {
-      toast.error(error.message || 'Failed to delete website');
+      toast.error(error.message || "Failed to delete website");
     }
   }
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <h3 className="text-xl font-medium text-gray-900">Loading...</h3>
-          <p className="text-gray-600 text-sm py-2">Loading dashboard...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <h3 className="text-xl font-medium">Loading Dashboard...</h3>
+          <p className="text-gray-600 text-sm py-2">Fetching your authenticated status and websites...</p>
         </div>
       </div>
     );
@@ -94,10 +95,10 @@ export default function DashboardPage() {
         <Sidebar />
         <main className="flex-1 p-6 lg:pl-80 bg-gray-50 min-h-screen">
           <div className="max-w-2xl mx-auto text-center py-20">
-            <h1 className="text-4xl font-bold text-gray-900">WebPulse</h1>
+            <h1 className="text-4xl font-bold text-gray-900">WebPulse Dashboard</h1>
             <p className="text-gray-600 mb-8">You're logged in. Redirecting to your dashboard...</p>
             <button
-              onClick={() => router.push('/dashboard')}
+              onClick={() => router.push("/dashboard")}
               className="bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors"
             >
               Go to Dashboard
@@ -118,20 +119,21 @@ export default function DashboardPage() {
           </p>
           <div className="space-y-4">
             <button
-              onClick={() => router.push('/auth/register')}
+              onClick={() => router.push("/auth/register")}
               className="w-full py-3 px-4 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors"
             >
-              Create Account
+              Register
             </button>
             <button
-              onClick={() => router.push('/auth/login')}
+              onClick={() => router.push("/auth/login")}
               className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
             >
-              Sign In
+              Log In
             </button>
           </div>
           <p className="text-center text-sm text-gray-500 mt-6">
-            Already have an account? <a href="/auth/login" className="text-blue-600 hover:underline">
+            Already have an account?{" "}
+            <a href="/auth/login" className="text-blue-600 hover:underline">
               Sign in here
             </a>
           </p>
