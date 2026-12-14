@@ -306,6 +306,11 @@ app.post("/api/scrape/manual", authenticateToken, async (req, res) => {
   } catch (error) { console.error(error); res.status(500).json({ error: "Server error" }); }
 });
 
+// --- Health Check ---
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
 // --- Start Server ---
 app.listen(PORT, () => {
   console.log(`🚀 WebPulse Backend running on port ${PORT}`);
