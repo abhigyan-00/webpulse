@@ -21,12 +21,17 @@ const PORT = process.env.PORT || 4000;
 const NODE_ENV = process.env.NODE_ENV || "development";
 const ALLOWED_ORIGINS = (process.env.FRONTEND_URL || "http://localhost:3000,http://localhost:3001,https://webpulse-9qwo52ek3-abhigyan72s-projects.vercel.app,https://webpulse-cngc70eed-abhigyan72s-projects.vercel.app,https://webpulse-hf9kcnrpq-abhigyan72s-projects.vercel.app").split(",").map(s => s.trim());
 
+// --- Trust proxy (needed for rate-limit behind Render proxy) ---
+app.set('trust proxy', 1);
+
 // --- Middleware ---
 app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
+    // Allow any Vercel domain + localhost
     if (ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
+    if (origin && origin.includes('vercel.app')) return callback(null, true);
     return callback(new Error("Not allowed by CORS"));
   },
   credentials: true,
