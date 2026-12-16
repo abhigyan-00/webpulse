@@ -311,10 +311,23 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// --- Start Server ---
-app.listen(PORT, () => {
-  console.log(`🚀 WebPulse Backend running on port ${PORT}`);
-  console.log(`📊 Health: http://localhost:${PORT}/api/health`);
-});
+// --- Start Server with DB Connection ---
+async function startServer() {
+  try {
+    await prisma.$connect();
+    console.log('✅ Database connected successfully');
+
+    app.listen(PORT, () => {
+      console.log(`🚀 WebPulse Backend running on port ${PORT}`);
+      console.log(`📊 Health: http://localhost:${PORT}/api/health`);
+    });
+  } catch (error) {
+    console.error('❌ Database connection failed:', error.message);
+    console.error('💡 Make sure DATABASE_URL is set and run: npx prisma migrate deploy');
+    process.exit(1);
+  }
+}
+
+startServer();
 
 module.exports = app;
